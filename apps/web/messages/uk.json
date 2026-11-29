@@ -179,7 +179,8 @@
       "verifiedBuyer": "Покупець",
       "size": "розмір {size}",
       "reply": "Відповідь магазину:"
-    }
+    },
+    "boughtTogether": "Часто купують разом"
   },
   "search": {
     "title": "Пошук",

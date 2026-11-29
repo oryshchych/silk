@@ -12,6 +12,7 @@ import type { PgBoss } from 'pg-boss';
 import { DomainError } from '@store/core/errors';
 
 import { claimAbandonedCarts } from '@store/core/marketing';
+import { refreshProductPairs } from '@store/core/pairs';
 import { notifyRestocked } from '@store/core/account-alerts';
 import { syncAllReturnRefunds } from '@store/core/returns-admin';
 import { purgeEmailTokens, purgePendingAccounts } from '@store/core/customer-auth';
@@ -47,6 +48,8 @@ export const JOB_NAMES = {
   cleanViews: 'views.cleanup',
   /** Phase 11: queue the one reminder mail for carts left idle by a customer who agreed to marketing. */
   remindAbandonedCarts: 'carts.remind-abandoned',
+  /** Phase 11 (F): rebuild the "bought together" pairs from paid orders, once a night, never at request time. */
+  refreshPairs: 'products.refresh-pairs',
 } as const;
 
 /** Cron expressions and their timezone (ADR-17): the timezone moves the schedule, nothing else. */
@@ -66,6 +69,7 @@ const SCHEDULES = {
   [JOB_NAMES.notifyRestocked]: '*/10 * * * *',
   [JOB_NAMES.cleanViews]: '0 5 * * *',
   [JOB_NAMES.remindAbandonedCarts]: '*/15 * * * *',
+  [JOB_NAMES.refreshPairs]: '40 3 * * *',
 } as const;
 const CRON_TZ = 'Europe/Kyiv';
 const RESTOCK_BATCH = 200;
@@ -166,6 +170,14 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
         if (claimed < RESTOCK_BATCH) break;
       }
       line({ level: 'info', scope: JOB_NAMES.remindAbandonedCarts, queued });
+    },
+    [JOB_NAMES.refreshPairs]: async () => {
+      const result = await deps.db.transaction(async (tx) => await refreshProductPairs(tx));
+      line({
+        level: 'info',
+        scope: JOB_NAMES.refreshPairs,
+        ...(result === null ? { skipped: 'another run holds the lock' } : { pairs: result.pairs }),
+      });
     },
     [JOB_NAMES.cleanViews]: async () => {
       const removed = await purgeProductViews(deps.db);

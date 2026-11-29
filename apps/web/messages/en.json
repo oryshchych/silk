@@ -179,7 +179,8 @@
       "verifiedBuyer": "Buyer",
       "size": "size {size}",
       "reply": "Reply from the shop:"
-    }
+    },
+    "boughtTogether": "Often bought together"
   },
   "search": {
     "title": "Search",

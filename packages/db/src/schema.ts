@@ -1427,6 +1427,24 @@ export const productViews = pgTable('product_views', {
   index('product_views_cleanup_idx').on(t.viewedOn),
 ]);
 
+/**
+ * "Bought together": for a product, the products that appear in the same PAID order, filled by a nightly worker job (never at request
+ * time). Both directions are stored (A -> B and B -> A) so the product page reads by `product_id` only. Only pairs with at least
+ * five co-purchases and at most twelve partners per product are kept; the job replaces the whole table in one transaction.
+ */
+export const productPairs = pgTable('product_pairs', {
+  productId: uuid('product_id').notNull().references(() => products.id, { onDelete: 'cascade' }),
+  partnerId: uuid('partner_id').notNull().references(() => products.id, { onDelete: 'cascade' }),
+  /** Distinct paid orders (last 12 months) that hold both products. */
+  coOrders: integer('co_orders').notNull(),
+  refreshedAt: timestamp('refreshed_at', { withTimezone: true }).notNull().default(sql`now()`),
+}, (t) => [
+  primaryKey({ columns: [t.productId, t.partnerId] }),
+  index('product_pairs_rank_idx').on(t.productId, t.coOrders.desc()),
+  check('product_pairs_distinct', sql`${t.productId} <> ${t.partnerId}`),
+  check('product_pairs_count', sql`${t.coOrders} >= 1`),
+]);
+
 /* ═══════════════ ФІНАНСОВІ ОПЕРАЦІЇ ТА НАДІЙНІСТЬ ═══════════════ */
 
 /**

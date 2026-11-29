@@ -539,6 +539,62 @@ export async function runAdminSmoke({
         blogLinked.html.includes(`href="/category/${linkCategory}"`),
     );
 
+    // Bought together (phase 11, F): pairs are written by the nightly job; here they are inserted by hand for a NEW product (so no
+    // page was cached before). The page shows partners that have five co-purchases and stock, never one with four, and is the same
+    // bytes for every visitor.
+    const partners = (
+      await pool.query<{ id: string; slug: string }>(
+        `SELECT p.id, p.slug FROM products p
+          WHERE p.is_active AND p.kind = 'physical' AND p.published_at <= now()
+            AND EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id AND v.is_active AND v.stock_quantity - v.reserved_quantity > 0)
+          ORDER BY p.slug LIMIT 2`,
+      )
+    ).rows;
+    const [partnerShown, partnerThin] = partners;
+    if (partnerShown !== undefined && partnerThin !== undefined) {
+      const pairSlug = `smoke-pair-${suffix}`;
+      const pairProduct = (
+        await pool.query<{ id: string }>(
+          `INSERT INTO products (sku, slug, brand, category_id, name_uk, name_en, base_price, weight_grams, published_at)
+           SELECT $1, $1, 'Smoke', category_id, 'Pair uk', 'Pair en', 1000, 100, now() - interval '1 day'
+             FROM products WHERE id = $2::uuid RETURNING id`,
+          [pairSlug, partnerShown.id],
+        )
+      ).rows[0]?.id;
+      await pool.query(
+        `INSERT INTO product_variants (product_id, size_id, color_id, sku, stock_quantity)
+         SELECT $1::uuid, size_id, color_id, $2, 3 FROM product_variants WHERE product_id = $3::uuid LIMIT 1`,
+        [pairProduct, `${pairSlug}-v`, partnerShown.id],
+      );
+      await pool.query(
+        `INSERT INTO product_pairs (product_id, partner_id, co_orders) VALUES ($1::uuid, $2::uuid, 6), ($1::uuid, $3::uuid, 4)`,
+        [pairProduct, partnerShown.id, partnerThin.id],
+      );
+      const pairUk = await get(`/product/${pairSlug}`);
+      const pairAgain = await get(`/product/${pairSlug}`, { Cookie: 'visitor=different' });
+      const pairEn = await get(`/en/product/${pairSlug}`, {
+        Cookie: 'silk_cart=anything; other=1',
+      });
+      const pairParts = {
+        status: pairUk.status === 200,
+        heading: pairUk.html.includes('Часто купують разом'),
+        shown: pairUk.html.includes(`href="/product/${partnerShown.slug}"`),
+        thinHidden: !pairUk.html.includes(`href="/product/${partnerThin.slug}"`),
+        enShown: pairEn.html.includes(`href="/en/product/${partnerShown.slug}"`),
+      };
+      check(
+        'bought together: a partner with five co-purchases is shown, one with four is not, in both languages',
+        Object.values(pairParts).every(Boolean),
+      );
+      if (!Object.values(pairParts).every(Boolean)) {
+        process.stdout.write(`     ${JSON.stringify(pairParts)}\n`);
+      }
+      check(
+        'bought together: the product page is byte-identical for every visitor',
+        pairUk.html === pairAgain.html,
+      );
+    }
+
     // 3. Sessions are read from the database.
     const ok = await get('/admin', cookie(managerLogin.token));
     check(

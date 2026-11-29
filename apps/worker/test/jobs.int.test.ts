@@ -391,9 +391,55 @@ describe('scheduled jobs', () => {
         JOB_NAMES.notifyRestocked,
         JOB_NAMES.cleanViews,
         JOB_NAMES.remindAbandonedCarts,
+        JOB_NAMES.refreshPairs,
       ].sort(),
     );
     expect(schedules.every((s) => s.timezone === 'Europe/Kyiv')).toBe(true);
+  });
+
+  it('the pairs job replaces the table in one run and skips while another run holds the lock', async () => {
+    await app.db.execute(
+      sql`INSERT INTO products (sku, slug, brand, category_id, name_uk, name_en, base_price, weight_grams)
+          SELECT 'pair-two', 'pair-two', 'B', category_id, 'n', 'n', 1000, 100 FROM products LIMIT 1`,
+    );
+    const two = (await app.db.execute<{ id: string }>(sql`SELECT id FROM products LIMIT 2`)).rows;
+    expect(two).toHaveLength(2);
+    await app.db.execute(
+      sql`INSERT INTO product_pairs (product_id, partner_id, co_orders)
+          VALUES (${two[0]?.id ?? ''}::uuid, ${two[1]?.id ?? ''}::uuid, 9)`,
+    );
+    const logs: string[] = [];
+    const handlers = createJobHandlers({
+      db: app.db,
+      directory: null,
+      providers: {},
+      log: (line) => logs.push(line),
+    });
+    await handlers[JOB_NAMES.refreshPairs]();
+    // No paid orders hold both products: the stale row is gone.
+    const left = await app.db.execute<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM product_pairs`,
+    );
+    expect(left.rows[0]?.n).toBe(0);
+    expect(JSON.parse(logs[0] ?? '{}')).toMatchObject({ scope: JOB_NAMES.refreshPairs, pairs: 0 });
+
+    await app.db.execute(
+      sql`INSERT INTO product_pairs (product_id, partner_id, co_orders)
+          VALUES (${two[0]?.id ?? ''}::uuid, ${two[1]?.id ?? ''}::uuid, 9)`,
+    );
+    const holder = await app.pool.connect();
+    try {
+      await holder.query(`SELECT pg_advisory_lock(hashtextextended('product-pairs:refresh', 0))`);
+      await handlers[JOB_NAMES.refreshPairs]();
+      expect(JSON.parse(logs[1] ?? '{}')).toMatchObject({ skipped: 'another run holds the lock' });
+    } finally {
+      await holder.query(`SELECT pg_advisory_unlock_all()`);
+      holder.release();
+    }
+    const kept = await app.db.execute<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM product_pairs`,
+    );
+    expect(kept.rows[0]?.n).toBe(1);
   });
 
   it('the views cleanup removes product views older than 90 days and keeps newer ones', async () => {

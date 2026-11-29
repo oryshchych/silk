@@ -21,6 +21,7 @@ import {
   type ListingParams,
   type ShowcaseKind,
 } from '@store/core/catalog';
+import { listBoughtTogether } from '@store/core/pairs';
 import {
   categoryTag,
   CATEGORIES_TAG,
@@ -175,3 +176,17 @@ export async function loadShowcase(kind: ShowcaseKind, locale: SiteLocale) {
     },
   });
 }
+
+const BOUGHT_TOGETHER_TTL = 15 * 60;
+
+/**
+ * "Bought together" partners of a product. The key is the id of a product that was already loaded (never a client-chosen word) and the
+ * locale; nothing about the visitor enters it. The pairs come from the nightly job; the partners' visibility and stock are checked by
+ * the read itself and stay as fresh as this cache and the page's own lifetime allow (the cart and checkout check stock again).
+ */
+export const getCachedBoughtTogether = (productId: string, locale: SiteLocale) =>
+  unstable_cache(
+    async () => await listBoughtTogether(await getDb(), { productId, locale }),
+    ['bought-together', productId, locale],
+    { tags: [productTag(productId)], revalidate: BOUGHT_TOGETHER_TTL },
+  )();
