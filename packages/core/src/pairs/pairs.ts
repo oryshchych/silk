@@ -4,7 +4,8 @@
  *  - never at request time: the page reads at most twelve rows by primary key prefix, the aggregate runs in the job;
  *  - what counts: an order that is paid (or partly refunded) and neither cancelled nor returned, placed in the last 12 months, with
  *    2 to 20 distinct products (a bulk order says nothing about "together" and would make the self-join large);
- *  - a pair needs `MIN_CO_ORDERS` distinct orders to be stored, and at most `MAX_PARTNERS` partners are kept per product;
+ *  - both products must be active physical products when the job runs; a pair needs `MIN_CO_ORDERS` distinct orders to be stored,
+ *    and at most `MAX_PARTNERS` partners are kept per product (ties go to the lowest id);
  *  - shown only for a partner the storefront shows right now (`visibleProduct`) with a variant that can be bought now.
  */
 import { sql } from 'drizzle-orm';
@@ -24,11 +25,14 @@ import {
 } from '../catalog/sql.ts';
 
 export const MIN_CO_ORDERS = 5;
-export const MAX_PARTNERS = 12;
+/** Stored per product: more than the page shows, so a partner that is hidden or sold out later does not empty the row. */
+export const MAX_PARTNERS = 30;
 /** How many partners the page shows. */
 export const SHOWN_PARTNERS = 4;
 const MAX_ORDER_PRODUCTS = 20;
-const WINDOW_DAYS = 365;
+export const WINDOW_DAYS = 365;
+/** The rebuild reads every paid order of a year: bounded, and the transaction is cancelled by the database if it runs longer. */
+export const REFRESH_TIMEOUT = '180s';
 
 /** One job at a time: a second worker (or a manual run) skips instead of waiting. */
 const LOCK_KEY = 'product-pairs:refresh';
@@ -42,6 +46,8 @@ export async function refreshProductPairs(tx: Tx): Promise<{ pairs: number } | n
     sql`SELECT pg_try_advisory_xact_lock(hashtextextended(${LOCK_KEY}, 0)) AS ok`,
   );
   if (lock.rows[0]?.ok !== true) return null;
+  // Local to this transaction: a year of orders is a big read, and a stuck run must not hold the database for long.
+  await tx.execute(sql`SELECT set_config('statement_timeout', ${REFRESH_TIMEOUT}, true)`);
   await tx.execute(sql`DELETE FROM product_pairs`);
   const inserted = await tx.execute<{ n: number }>(sql`
     WITH paid AS (
@@ -51,15 +57,17 @@ export async function refreshProductPairs(tx: Tx): Promise<{ pairs: number } | n
          AND o.created_at >= now() - make_interval(days => ${WINDOW_DAYS})
     ), lines AS (
       SELECT DISTINCT oi.order_id, oi.product_id
-        FROM order_items oi JOIN paid ON paid.id = oi.order_id
-       WHERE oi.product_id IS NOT NULL
+        FROM order_items oi
+        JOIN paid ON paid.id = oi.order_id
+        JOIN products pr ON pr.id = oi.product_id AND pr.is_active AND pr.kind = 'physical'
     ), sized AS (
       SELECT order_id FROM lines GROUP BY order_id HAVING count(*) BETWEEN 2 AND ${MAX_ORDER_PRODUCTS}
+    ), small AS (
+      SELECT l.order_id, l.product_id FROM lines l JOIN sized USING (order_id)
     ), counted AS (
       SELECT a.product_id, b.product_id AS partner_id, count(*)::int AS co_orders
-        FROM lines a
-        JOIN lines b ON b.order_id = a.order_id AND b.product_id <> a.product_id
-       WHERE a.order_id IN (SELECT order_id FROM sized)
+        FROM small a
+        JOIN small b ON b.order_id = a.order_id AND b.product_id <> a.product_id
        GROUP BY a.product_id, b.product_id
       HAVING count(*) >= ${MIN_CO_ORDERS}
     ), ranked AS (

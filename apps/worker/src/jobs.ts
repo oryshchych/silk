@@ -172,10 +172,12 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
       line({ level: 'info', scope: JOB_NAMES.remindAbandonedCarts, queued });
     },
     [JOB_NAMES.refreshPairs]: async () => {
+      const started = Date.now();
       const result = await deps.db.transaction(async (tx) => await refreshProductPairs(tx));
       line({
         level: 'info',
         scope: JOB_NAMES.refreshPairs,
+        ms: Date.now() - started,
         ...(result === null ? { skipped: 'another run holds the lock' } : { pairs: result.pairs }),
       });
     },
