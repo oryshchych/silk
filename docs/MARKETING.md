@@ -140,5 +140,30 @@ Pages that are not legal pages live in `pages` and are served at `/info/<slug>` 
   it is applied (a hidden product gets no link and the admin list says so). At most 200 keywords. A keyword change expires the
   `link-keywords` tag, which every page and post reads, so ISR output stays identical for every visitor. A product or category that
   is hidden, unpublished or renamed does NOT expire that tag (product visibility also changes with the clock, which no tag can
-  follow): a page keeps its link for at most the ISR lifetime (5 minutes) and the link then leads to the shared 404 at worst.
+  follow): a page keeps its link for up to about 10 minutes (the page lives 5 minutes over a data cache of 5 minutes) and the link then leads to the shared 404 at worst.
 - Not built: pictures in pages, page hierarchy, menus, drafts with preview.
+
+## Bought together (migration 0031)
+
+Product page row "Often bought together" (up to four cards). Built by a nightly worker job, never at request time:
+
+- Job `products.refresh-pairs` (03:40 Kyiv) runs `refreshProductPairs`: one transaction under `pg_try_advisory_xact_lock` (a second
+  run skips) that deletes and rebuilds `product_pairs`, with `statement_timeout` of 180 s set for that transaction only. The log line
+  carries the row count and the duration. An order counts when it is paid or partly refunded, not cancelled or returned, from the last
+  365 days, with 2 to 20 distinct products (a bulk order says nothing about "together"); both products must be active physical
+  products when the job runs. A pair needs 5 distinct orders; both directions are stored; at most 30 partners per product (the page
+  shows 4, so a partner hidden later does not empty the row), most co-purchased first, ties to the lowest id. Readers see the old
+  set or the new one, never an empty table.
+- The job reads a year of orders: in production it must run in the worker process with its own connection pool, never in the web
+  pool (the worker is Q31; until it is deployed the table stays empty and the row is simply absent).
+- The product page reads through `getCachedBoughtTogether(product.id, locale)`: the key is the id of an already loaded product and the
+  locale, tagged `product:<id>`, 15 minute TTL. The read shows a partner only if the storefront shows it now (`visibleProduct`) and it
+  has a buyable variant, and again requires 5 co-purchases. Nothing about the visitor is read, so the ISR page is the same for every
+  visitor (smoke checks the bytes).
+- Freshness, stated honestly: the product page itself has `revalidate = 3600`, over the 15 minute data cache, so a partner that goes
+  out of stock or is hidden can still be shown for up to about 1 hour 15 minutes. Chosen on purpose NOT to tag each page with its
+  partners' product tags (the tags of a cached entry are fixed before it reads, and a hide of B dropping A's row would need every page
+  to carry B's tag); the cart and checkout check stock again, and a hidden product's own page is a 404.
+- Not built: personalised or "viewed together" suggestions, a cart-page row, an admin screen for the pairs.
+- Left as is: index `product_pairs_rank_idx` (unused by the planner at 30 rows per product) because 0031 is already committed and the
+  guard hook refuses edits of a committed migration; a later migration can drop it.

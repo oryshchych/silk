@@ -218,6 +218,13 @@
       "when": 1795951406801,
       "tag": "0030_cms_pages_link_keywords",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1795954928719,
+      "tag": "0031_product_pairs",
+      "breakpoints": true
     }
   ]
 }

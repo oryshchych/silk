@@ -89,7 +89,8 @@
     "./marketing": "./src/marketing/index.ts",
     "./banners": "./src/banners/index.ts",
     "./blog": "./src/blog/index.ts",
-    "./cms": "./src/cms/index.ts"
+    "./cms": "./src/cms/index.ts",
+    "./pairs": "./src/pairs/pairs.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit"

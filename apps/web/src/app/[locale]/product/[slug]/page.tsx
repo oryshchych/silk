@@ -16,13 +16,14 @@ import { Breadcrumbs } from '@/components/breadcrumbs';
 import { JsonLd } from '@/components/json-ld';
 import { ProductBuyBox } from '@/components/product-buy-box';
 import { ProductReviews } from '@/components/product-reviews';
+import { ShowcaseSection } from '@/components/showcase-section';
 import { TrackEvent } from '@/components/track-event';
 import { SiteShell } from '@/components/site-shell';
 import { ProductViewBeacon } from '@/components/product-view-beacon';
 import { SizeGuide } from '@/components/size-guide';
 import { resolveLocale } from '@/i18n/locale';
 import { productItem, variantItems } from '@/lib/analytics/items';
-import { loadProduct } from '@/lib/catalog';
+import { getCachedBoughtTogether, loadProduct } from '@/lib/catalog';
 import { GALLERY_SIZES } from '@/lib/image-sizes';
 import { htmlToParagraphs, htmlToSnippet } from '@/lib/html-text';
 import { pageMetadata } from '@/lib/metadata';
@@ -81,6 +82,7 @@ export default async function ProductPage({ params }: Props) {
   const product = await loadProduct(slug, locale);
   if (product === null) notFound();
 
+  const partners = await getCachedBoughtTogether(product.id, locale);
   const t = await getTranslations('product');
   const tn = await getTranslations('nav');
   const siteUrl = await getSiteUrl();
@@ -231,6 +233,12 @@ export default async function ProductPage({ params }: Props) {
           </details>
         )}
       </div>
+      <ShowcaseSection
+        id="bought-together"
+        title={t('boughtTogether')}
+        items={partners}
+        locale={locale}
+      />
       <ProductReviews
         average={product.ratingAvg}
         count={product.reviewsCount}
