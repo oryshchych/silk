@@ -6,7 +6,7 @@
 **Phase 11, "marketing and blog": DONE (slices A to F, all merged).** Phase 12 starts in a NEW session on the standing go-ahead
 (`docs/AUTONOMOUS_MODE.md`). English technical text; one phase per session.
 Elapsed: day 1 (2026-11-27) about 6 h, slices A to E1 (first PR 09:07 UTC, last merge 14:49 UTC); day 2 (2026-11-29) about 6 h,
-E2 and F (first PR 11:40 UTC, last merge 17:30 UTC). Longest wait: #117, about 5 h opening to merge (two review rounds, three CI failures).
+E2 and F (first PR 11:40 UTC, last merge 17:30 UTC). Longest wait: #117, about 5 h opening to merge (one review round, two smoke-web failures).
 
 | PR | Slice | Fix rounds |
 |---|---|---|
