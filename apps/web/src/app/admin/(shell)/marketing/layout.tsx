@@ -34,6 +34,11 @@ export default async function MarketingLayout({ children }: { children: React.Re
             {t('blog')}
           </a>
         ) : null}
+        {can(session.role, 'pages.edit') ? (
+          <a href="/admin/marketing/pages" className="inline-flex min-h-11 items-center underline">
+            {t('pages')}
+          </a>
+        ) : null}
       </nav>
       {children}
     </div>

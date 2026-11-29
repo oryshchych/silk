@@ -121,3 +121,22 @@ Phase 11 marketing features: what each does, who it may mail, and where the cons
   parentheses, `#` as a heading and pictures are not supported.
 - Not built: a cover picture and inline pictures, comments, related posts and automatic internal links, a feed, numbered-page
   self canonicals (page 2 and later are noindex with a canonical to page 1).
+
+## CMS pages and automatic links (migration 0030)
+
+Pages that are not legal pages live in `pages` and are served at `/info/<slug>` (admin: `/admin/marketing/pages`, permission
+`pages.edit`: owner, admin, content). The renderer, the sanitiser, the proxy gate and the head tags are the blog's, not copies:
+
+- **Visible** means active AND text in the language asked. A page with text in one language only is a 404 in the other (the proxy gate
+  `knownCmsPages` answers before the route, keys are `locale:slug`, an address of the wrong shape never reaches the database) and has no
+  hreflang pair. `noindex` pages stay out of the sitemap. The address is set once.
+- Markdown at rest, rendered and sanitised when read (`renderPageBody` is the blog's `renderPostBody`). The audit row never holds the text.
+- ISR, `revalidate = 300`, tags `pages` and `pages:<slug>`; the page reads nothing about the visitor (pinned by `cms.unit.test.ts`). A save
+  uses `updateTag` after the commit and refreshes the gate.
+- **Automatic links** (`link_keywords`, admin: `/admin/marketing/pages/keywords`): a keyword of one language becomes a link to
+  `/product/<slug>` or `/category/<slug>` of this shop (the database CHECK allows nothing else). Applied to already sanitised HTML at
+  render time, in blog posts and CMS pages: at most 3 links per text, the first whole-word match, longest keyword first, never inside
+  a link, a heading or a quote, text kept escaped (`auto-links.unit.test.ts`). A target must be shown when the keyword is saved AND when
+  it is applied (a hidden product gets no link and the admin list says so). At most 200 keywords. A keyword change expires the
+  `link-keywords` tag, which every page and post reads, so ISR output stays identical for every visitor.
+- Not built: pictures in pages, page hierarchy, menus, drafts with preview.

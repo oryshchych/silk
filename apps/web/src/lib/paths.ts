@@ -21,6 +21,7 @@ export const paths = {
   blog: '/blog',
   blogPost: (slug: string): string => `/blog/${slug}`,
   blogTag: (tag: string): string => `/blog/tag/${tag}`,
+  info: (slug: string): string => `/info/${slug}`,
   legal: (kind: LegalKind): string => legalPath(kind),
   unsubscribe: '/unsubscribe',
   unsubscribeMarketing: '/unsubscribe/marketing',

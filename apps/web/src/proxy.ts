@@ -14,6 +14,8 @@ import { missingPath, parseProductPath } from './lib/product-path';
 import { redirectMap } from './lib/redirect-map';
 import { blogGateKey, parseBlogPath } from './lib/blog-path';
 import { knownBlogPages } from './lib/blog-gate';
+import { infoGateKey, parseInfoPath } from './lib/cms-path';
+import { knownCmsPages } from './lib/cms-gate';
 import { knownLegalPages } from './lib/legal-pages';
 import { parseLegalPath } from './lib/legal-path';
 import { knownProductSlugs } from './lib/product-slugs';
@@ -342,6 +344,21 @@ async function route(request: NextRequest): Promise<NextResponse> {
     if (known === false) {
       const target = request.nextUrl.clone();
       target.pathname = missingPath(blog.locale);
+      target.search = '';
+      const response = NextResponse.rewrite(target);
+      response.headers.set('Cache-Control', 'no-store');
+      return withNoindex(response);
+    }
+  }
+
+  // The same gate for the CMS pages: an address that is not a visible page in THIS language is the shared 404 BEFORE the route.
+  const info = parseInfoPath(pathname);
+  if (info !== null && request.method !== 'OPTIONS') {
+    const key = infoGateKey(info);
+    const known = key === null ? false : await knownCmsPages.has(key);
+    if (known === false) {
+      const target = request.nextUrl.clone();
+      target.pathname = missingPath(info.locale);
       target.search = '';
       const response = NextResponse.rewrite(target);
       response.headers.set('Cache-Control', 'no-store');

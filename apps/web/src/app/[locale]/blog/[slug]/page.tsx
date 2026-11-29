@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+import { applyAutoLinks } from '@store/shared/auto-links';
 import { descriptionFromHtml, isBlogSlug } from '@store/shared/blog';
 import { buildArticle, buildBreadcrumbList } from '@store/shared/schema-org';
 import { buildAlternates, type SiteLocale } from '@store/shared/seo';
@@ -13,6 +14,7 @@ import { LegalBody } from '@/components/legal-body';
 import { SiteShell } from '@/components/site-shell';
 import { resolveLocale } from '@/i18n/locale';
 import { getCachedPost } from '@/lib/blog';
+import { getCachedKeywords } from '@/lib/cms';
 import { pageMetadata } from '@/lib/metadata';
 import { href, paths } from '@/lib/paths';
 import { getSiteUrl } from '@/lib/site-url';
@@ -62,7 +64,10 @@ export default async function BlogPostPage({ params }: Props) {
   const { locale: segment, slug } = await params;
   const { locale, known } = resolveLocale(segment);
   if (!known || !isBlogSlug(slug)) notFound();
-  const post = await getCachedPost(slug, locale);
+  const [post, keywords] = await Promise.all([
+    getCachedPost(slug, locale),
+    getCachedKeywords(locale),
+  ]);
   if (post === null) notFound();
   const t = await getTranslations('blog');
   const tn = await getTranslations('nav');
@@ -116,7 +121,7 @@ export default async function BlogPostPage({ params }: Props) {
           <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
           {post.author === null ? null : ` · ${t('by', { author: post.author })}`}
         </p>
-        <LegalBody html={post.bodyHtml} />
+        <LegalBody html={applyAutoLinks(post.bodyHtml, keywords, locale)} />
         {post.tags.length === 0 ? null : (
           <ul aria-label={t('tags')} className="flex flex-wrap gap-2">
             {post.tags.map((tag) => (

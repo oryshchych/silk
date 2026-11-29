@@ -36,6 +36,7 @@ export const NAMESPACE_ACCESS = {
   marketing: 'promo.view',
   banners: 'banners.edit',
   blog: 'blog.edit',
+  pages: 'pages.edit',
   reports: 'server',
   dashboardReports: 'server',
 } as const satisfies Record<string, Permission | 'public' | 'server'>;
