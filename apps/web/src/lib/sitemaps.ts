@@ -129,6 +129,17 @@ export async function openSitemap(
           ),
         )
         .join('');
+    const { listPagesForSitemap } = await import('@store/core/cms');
+    // CMS pages: only the languages a page has a body in, none that asks for noindex.
+    const cmsXml = (await listPagesForSitemap(db))
+      .map((page) =>
+        legalUrlEntries(
+          siteUrl,
+          paths.info(page.slug),
+          page.locales.map((locale) => ({ locale, lastmod: stamp(page.lastmod) })),
+        ),
+      )
+      .join('');
     const body =
       URLSET_OPEN +
       urlEntries(siteUrl, { path: paths.home, lastmod: null }) +
@@ -137,6 +148,7 @@ export async function openSitemap(
         .join('') +
       legalXml +
       blogXml +
+      cmsXml +
       URLSET_CLOSE;
     return new ReadableStream({
       start(controller) {

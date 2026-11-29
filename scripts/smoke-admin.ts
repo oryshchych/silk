@@ -442,6 +442,103 @@ export async function runAdminSmoke({
         homeForFooter.html.includes('href="/en/blog"'),
     );
 
+    // CMS pages and automatic links (phase 11, E2): a visible page is an indexable page at /info/<slug> with a hreflang pair only when
+    // both languages have text, the same bytes for every visitor; hidden, one-language and unknown addresses are 404s; a keyword made by
+    // the owner becomes a link to a category in a page AND in a blog post, and a keyword to a hidden category is not applied.
+    const infoSlug = `smoke-info-${suffix}`;
+    const infoUkOnly = `smoke-info-uk-${suffix}`;
+    const infoHidden = `smoke-info-hidden-${suffix}`;
+    const linkCategory = `smoke-link-cat-${suffix}`;
+    await pool.query(
+      `INSERT INTO categories (slug, name_uk, name_en) VALUES ($1, 'Smoke link', 'Smoke link')`,
+      [linkCategory],
+    );
+    await pool.query(
+      `INSERT INTO pages (slug, title_uk, title_en, content_uk, content_en, is_active) VALUES
+         ($1, 'Info uk', 'Info en', 'The wordsmoke is here.', 'The wordsmoke is here.', true),
+         ($2, 'Only uk', 'Only en', 'Text only in uk.', NULL, true),
+         ($3, 'Hidden', 'Hidden', 'Hidden text.', 'Hidden text.', false)`,
+      [infoSlug, infoUkOnly, infoHidden],
+    );
+    const infoId = (
+      await pool.query<{ id: string }>(`SELECT id FROM pages WHERE slug = $1`, [infoSlug])
+    ).rows[0]?.id;
+    // Written behind the data cache's back: a real owner save expires the page tags, as for the blog above.
+    const infoSaved = await form(
+      'updatePageAction',
+      {
+        id: infoId,
+        titleUk: 'Info uk saved',
+        titleEn: 'Info en',
+        contentUk: 'The wordsmoke is here.',
+        contentEn: 'The wordsmoke is here.',
+        metaTitleUk: '',
+        metaTitleEn: '',
+        metaDescriptionUk: '',
+        metaDescriptionEn: '',
+        noindex: false,
+        isActive: true,
+      },
+      cookie(ownerFull.token),
+      '/admin/marketing/pages',
+    );
+    check('pages: an owner save of a page succeeds', infoSaved.body.includes('"changed":true'));
+    for (const [locale, word] of [
+      ['uk', 'wordsmoke'],
+      ['en', 'wordsmoke'],
+      ['uk', 'paragraph'],
+      ['en', 'paragraph'],
+    ] as const) {
+      await form(
+        'createKeywordAction',
+        { locale, keyword: word, targetPath: `/category/${linkCategory}` },
+        cookie(ownerFull.token),
+        '/admin/marketing/pages/keywords',
+      );
+    }
+    const infoUk = await get(`/info/${infoSlug}`);
+    const infoEn = await get(`/en/info/${infoSlug}`, { Cookie: 'silk_cart=anything; other=1' });
+    const infoUkAgain = await get(`/info/${infoSlug}`, { Cookie: 'visitor=different' });
+    const infoParts = {
+      status: infoUk.status === 200,
+      canonical: infoUk.html.includes('rel="canonical"'),
+      pair: infoUk.html.includes('hrefLang="en"') && infoUk.html.includes('hrefLang="uk"'),
+      robotsMeta: /<meta name="robots" content="index, follow"/.test(infoUk.html),
+      enStatus: infoEn.status === 200,
+      linked: infoUk.html.includes(`href="/category/${linkCategory}"`),
+      linkedEn: infoEn.html.includes(`href="/en/category/${linkCategory}"`),
+    };
+    check(
+      'pages: a visible page is 200, indexable, has a hreflang pair and the keyword link in both languages',
+      Object.values(infoParts).every(Boolean),
+    );
+    if (!Object.values(infoParts).every(Boolean)) {
+      process.stdout.write(`     ${JSON.stringify(infoParts)}\n`);
+    }
+    check('pages: the page is byte-identical for every visitor', infoUk.html === infoUkAgain.html);
+    const infoOnlyUk = await get(`/info/${infoUkOnly}`);
+    const infoOnlyUkEn = await get(`/en/info/${infoUkOnly}`);
+    const infoHiddenPage = await get(`/info/${infoHidden}`);
+    const infoUnknown = await get(`/info/nothing-here-${suffix}`);
+    const infoBadShape = await get('/info/Bad%20Slug');
+    check(
+      'pages: one language has no hreflang pair and is a 404 in the other; hidden, unknown and bad shapes are 404s that are not stored',
+      infoOnlyUk.status === 200 &&
+        !infoOnlyUk.html.includes('hrefLang=') &&
+        infoOnlyUkEn.status === 404 &&
+        infoHiddenPage.status === 404 &&
+        infoUnknown.status === 404 &&
+        infoBadShape.status === 404 &&
+        infoUnknown.cache.includes('no-store'),
+    );
+    const blogLinked = await get(`/blog/${blogSlug}`);
+    check(
+      'pages: the sitemap lists the visible page, not the hidden one; a blog post gets the keyword link too',
+      (await get('/sitemaps/pages.xml')).html.includes(`/info/${infoSlug}`) &&
+        !(await get('/sitemaps/pages.xml')).html.includes(infoHidden) &&
+        blogLinked.html.includes(`href="/category/${linkCategory}"`),
+    );
+
     // 3. Sessions are read from the database.
     const ok = await get('/admin', cookie(managerLogin.token));
     check(

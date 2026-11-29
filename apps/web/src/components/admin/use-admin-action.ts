@@ -75,6 +75,17 @@ const BANNER_CODES = [
 /** Blog failures are worded in the blog namespace (reaches only roles that may edit the blog). */
 const BLOG_CODES = ['BLOG_NOT_FOUND', 'BLOG_SLUG_TAKEN', 'BLOG_EMPTY', 'BLOG_TIME'] as const;
 
+/** CMS page and link keyword failures are worded in the pages namespace (reaches only roles that may edit pages). */
+const PAGES_CODES = [
+  'CMS_NOT_FOUND',
+  'CMS_SLUG_TAKEN',
+  'CMS_EMPTY',
+  'CMS_KEYWORD_TAKEN',
+  'CMS_KEYWORD_TARGET',
+  'CMS_KEYWORD_NOT_FOUND',
+  'CMS_KEYWORD_TOO_MANY',
+] as const;
+
 export type ActionOutcome = { ok: true; data?: unknown } | { ok: false; code: string };
 export interface FormMessage {
   kind: 'ok' | 'error';
@@ -90,6 +101,7 @@ export function useAdminAction() {
   const promo = useTranslations('admin.promo.errors');
   const banner = useTranslations('admin.banners.errors');
   const blog = useTranslations('admin.blog.errors');
+  const pagesErrors = useTranslations('admin.pages.errors');
   const [message, setMessage] = useState<FormMessage | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -107,6 +119,7 @@ export function useAdminAction() {
         const promoCode = PROMO_CODES.find((code) => code === result.code);
         const bannerCode = BANNER_CODES.find((code) => code === result.code);
         const blogCode = BLOG_CODES.find((code) => code === result.code);
+        const pagesCode = PAGES_CODES.find((code) => code === result.code);
         const known = KNOWN_CODES.find((code) => code === result.code) ?? 'GENERIC';
         setMessage({
           kind: 'error',
@@ -117,7 +130,9 @@ export function useAdminAction() {
                 ? banner(bannerCode)
                 : blogCode !== undefined
                   ? blog(blogCode)
-                  : t(known),
+                  : pagesCode !== undefined
+                    ? pagesErrors(pagesCode)
+                    : t(known),
         });
       }
     });

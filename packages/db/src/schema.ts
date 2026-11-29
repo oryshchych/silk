@@ -1138,7 +1138,36 @@ export const pages = pgTable('pages', {
   noindex: boolean('noindex').notNull().default(false),
   isActive: boolean('is_active').notNull().default(true),
   updatedAt: updatedAt(),
-}, (t) => [uniqueIndex('pages_slug_uq').on(t.slug)]);
+}, (t) => [
+  uniqueIndex('pages_slug_uq').on(t.slug),
+  check('pages_slug_format', sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(${t.slug}) <= 120`),
+  check('pages_content_length', sql`
+    char_length(coalesce(${t.contentUk}, '')) <= 100000 AND char_length(coalesce(${t.contentEn}, '')) <= 100000
+  `),
+  // A published page has text in at least one language (the reads hide it otherwise; the database says it too).
+  check('pages_active_has_body', sql`
+    NOT ${t.isActive} OR btrim(coalesce(${t.contentUk}, '')) <> '' OR btrim(coalesce(${t.contentEn}, '')) <> ''
+  `),
+]);
+
+/**
+ * Automatic internal links: a keyword in a blog post or a CMS page of ONE language becomes a link to a product or a category of
+ * this shop, at render time (at most three links per page). Admin-owned, small, and only paths on this shop.
+ */
+export const linkKeywords = pgTable('link_keywords', {
+  id: id(),
+  locale: varchar('locale', { length: 5 }).notNull(),
+  keyword: varchar('keyword', { length: 60 }).notNull(),
+  /** `/product/<slug>` or `/category/<slug>`: never anything else. */
+  targetPath: varchar('target_path', { length: 200 }).notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex('link_keywords_uq').on(t.locale, sql`lower(${t.keyword})`),
+  check('link_keywords_locale', sql`${t.locale} IN ('uk', 'en')`),
+  check('link_keywords_keyword', sql`${t.keyword} ~ '^[A-Za-z0-9\\u0400-\\u04FF][A-Za-z0-9\\u0400-\\u04FF \\u0027\\u2019-]{0,58}[A-Za-z0-9\\u0400-\\u04FF]$'`),
+  check('link_keywords_target', sql`${t.targetPath} ~ '^/(product|category)/[a-z0-9]+(-[a-z0-9]+)*$'`),
+]);
 
 export const blogPosts = pgTable('blog_posts', {
   id: id(),

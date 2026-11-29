@@ -48,6 +48,7 @@ export const PERMISSIONS = {
   'promo.manage': ['owner', 'admin'],
   'banners.edit': ['owner', 'admin', 'content'],
   'blog.edit': ['owner', 'admin', 'content'],
+  'pages.edit': ['owner', 'admin', 'content'],
 } as const satisfies Record<string, readonly AdminRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

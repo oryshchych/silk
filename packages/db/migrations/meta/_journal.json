@@ -211,6 +211,13 @@
       "when": 1795788352391,
       "tag": "0029_blog_tags_per_element",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795951406801,
+      "tag": "0030_cms_pages_link_keywords",
+      "breakpoints": true
     }
   ]
 }

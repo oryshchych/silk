@@ -20,6 +20,9 @@ vi.mock('@store/core/legal-read', () => ({
 vi.mock('@store/core/blog', () => ({
   listBlogForSitemap: () => Promise.resolve([]),
 }));
+vi.mock('@store/core/cms', () => ({
+  listPagesForSitemap: () => Promise.resolve([]),
+}));
 
 const { GET } = await import('./route');
 const call = (name: string): Promise<Response> =>

@@ -1534,7 +1534,8 @@
       "tabs": "Marketing sections",
       "promoCodes": "Promo codes",
       "banners": "Banners",
-      "blog": "Blog"
+      "blog": "Blog",
+      "pages": "Pages"
     },
     "banners": {
       "title": "Banners",
@@ -1639,6 +1640,67 @@
       },
       "sizeCounter": "Size of the post text: {used} of {max} bytes.",
       "tooLarge": "The post text is too large to save (more than {max} bytes in all, both languages together). Shorten it or split the post."
+    },
+    "pages": {
+      "title": "Pages",
+      "intro": "Information pages at /info/<address>, for text that is not a legal page. A page is public when it is switched on and has text in the language asked; a page with text in one language only is shown in that language only. Words listed under keywords become links to a product or a category in blog posts and pages.",
+      "create": "New page",
+      "createTitle": "New page",
+      "editTitle": "Edit page",
+      "empty": "No pages yet.",
+      "keywordsLink": "Link keywords",
+      "states": {
+        "active": "Shown",
+        "draft": "Hidden"
+      },
+      "fields": {
+        "slug": "Address (set once)",
+        "titleUk": "Title (Ukrainian)",
+        "titleEn": "Title (English)",
+        "contentUk": "Text (Ukrainian)",
+        "contentEn": "Text (English)",
+        "metaTitleUk": "Search title (Ukrainian)",
+        "metaTitleEn": "Search title (English)",
+        "metaDescriptionUk": "Search description (Ukrainian)",
+        "metaDescriptionEn": "Search description (English)",
+        "isActive": "Show on the site",
+        "noindex": "Hide from search engines"
+      },
+      "slugHint": "Lower-case words joined by hyphens, for example delivery-tips. It becomes the public address and cannot change later.",
+      "markdownHint": "Supported Markdown: ## and ### headings (a single # is not a heading), **bold**, *italic*, bullet and numbered lists, > quotes, [text](https://link) links (a link address must not contain parentheses). Leave empty for a language the page is not written in.",
+      "save": "Save",
+      "saved": "Saved.",
+      "delete": "Delete the page",
+      "deleted": "Deleted.",
+      "confirmDelete": "Delete this page for good?",
+      "errors": {
+        "CMS_NOT_FOUND": "This page no longer exists.",
+        "CMS_SLUG_TAKEN": "Another page already uses this address.",
+        "CMS_EMPTY": "A shown page needs text in at least one language.",
+        "CMS_KEYWORD_TAKEN": "This keyword already has a link in this language.",
+        "CMS_KEYWORD_TARGET": "The product or category does not exist or is not shown.",
+        "CMS_KEYWORD_NOT_FOUND": "This keyword no longer exists.",
+        "CMS_KEYWORD_TOO_MANY": "Too many keywords: delete an unused one first."
+      },
+      "sizeCounter": "Size of the page text: {used} of {max} bytes.",
+      "tooLarge": "The page text is too large to save (more than {max} bytes in all, both languages together). Shorten it or split the page.",
+      "keywords": {
+        "title": "Link keywords",
+        "intro": "A keyword written in a blog post or a page becomes a link to the product or category you choose: the first match only, at most three links per text, never inside a heading or an existing link. Keywords of one language apply to texts in that language only.",
+        "locale": "Language",
+        "uk": "Ukrainian",
+        "en": "English",
+        "keyword": "Keyword",
+        "targetPath": "Target",
+        "targetHint": "A product or a category of this shop, for example /product/lace-bra or /category/bras.",
+        "add": "Add keyword",
+        "saved": "Saved.",
+        "deleted": "Deleted.",
+        "delete": "Delete",
+        "empty": "No keywords yet.",
+        "item": "{keyword} ({locale}) → {target}",
+        "hiddenSuffix": " · target hidden: not applied"
+      }
     }
   },
   "consent": {

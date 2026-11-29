@@ -39,3 +39,11 @@ export const BANNERS_TAG = 'banners';
  */
 export const BLOG_TAG = 'blog';
 export const blogPostTag = (slug: string): string => `blog:${slug}`;
+
+/**
+ * CMS pages (`/info/<slug>`) and the automatic-link keywords. A page change expires `pages` and `pages:{slug}`; a keyword change
+ * expires `link-keywords`, which every blog post and page reads while rendering (so their cached routes carry it).
+ */
+export const PAGES_TAG = 'pages';
+export const pageTag = (slug: string): string => `pages:${slug}`;
+export const LINK_KEYWORDS_TAG = 'link-keywords';
