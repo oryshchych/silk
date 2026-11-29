@@ -80,3 +80,48 @@ describe('applyAutoLinks', () => {
     expect(applyAutoLinks(html, [], 'en')).toBe(html);
   });
 });
+
+describe('applyAutoLinks cost and edges', () => {
+  const aa = { keyword: 'aa', targetPath: '/category/bras' };
+
+  it('a 58 000 character body of one letter is processed fast and unchanged', () => {
+    const html = `<p>${'a'.repeat(58_000)}</p>`;
+    const started = performance.now();
+    expect(applyAutoLinks(html, [aa], 'en')).toBe(html);
+    expect(performance.now() - started).toBeLessThan(150);
+  });
+
+  it('a body of "& a" repeated and one of "&" with no ";" is fast too', () => {
+    const one = { keyword: 'a', targetPath: '/category/bras' };
+    for (const body of [
+      '& a'.repeat(19_000),
+      `${'&'.repeat(29_000)} a`,
+      `&${'a'.repeat(57_000)}`,
+    ]) {
+      const started = performance.now();
+      applyAutoLinks(`<p>${body}</p>`, [one, aa], 'en');
+      expect(performance.now() - started).toBeLessThan(150);
+    }
+  });
+
+  it('a combining mark after the keyword keeps it from being a whole word', () => {
+    const html = '<p>brá is not bra.</p>';
+    expect(applyAutoLinks(html, [bra], 'en')).toBe(
+      `<p>brá is not ${link('/en/category/bras', 'bra')}.</p>`,
+    );
+  });
+
+  it('a keyword whose target is not a product or category path is never applied', () => {
+    for (const targetPath of [
+      'https://evil.test/',
+      '//evil.test',
+      'javascript:1',
+      '/legal/terms',
+      '/product/A"b',
+    ]) {
+      expect(applyAutoLinks('<p>a bra here</p>', [{ keyword: 'bra', targetPath }], 'en')).toBe(
+        '<p>a bra here</p>',
+      );
+    }
+  });
+});

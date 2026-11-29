@@ -12,7 +12,7 @@ import { JsonLd } from '@/components/json-ld';
 import { LegalBody } from '@/components/legal-body';
 import { SiteShell } from '@/components/site-shell';
 import { resolveLocale } from '@/i18n/locale';
-import { getCachedKeywords, getCachedPage } from '@/lib/cms';
+import { getCachedKeywords, getCachedPage, pageDescription } from '@/lib/cms';
 import { pageMetadata } from '@/lib/metadata';
 import { href, paths } from '@/lib/paths';
 import { getSiteUrl } from '@/lib/site-url';
@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
   return pageMetadata({
     title: `${page.metaTitle ?? page.title} | ${meta('siteName')}`,
-    description: page.metaDescription,
+    description: pageDescription(page),
     locale,
     siteName: meta('siteName'),
     // hreflang only when the page has a body in BOTH languages.

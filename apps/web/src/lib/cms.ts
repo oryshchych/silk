@@ -6,6 +6,7 @@
 import { unstable_cache } from 'next/cache';
 
 import { getPublishedPage, listActiveKeywords } from '@store/core/cms';
+import { descriptionFromHtml } from '@store/shared/blog';
 import { LINK_KEYWORDS_TAG, PAGES_TAG, pageTag } from '@store/shared/cache-tags';
 import type { SiteLocale } from '@store/shared/seo';
 
@@ -29,3 +30,9 @@ export const getCachedKeywords = (locale: SiteLocale) =>
       revalidate: TTL,
     },
   )();
+
+/** The search description: the one the editor wrote, else the first paragraph of the page (a page never goes out with none). */
+export const pageDescription = (page: {
+  metaDescription: string | null;
+  bodyHtml: string;
+}): string | null => page.metaDescription ?? descriptionFromHtml(page.bodyHtml);

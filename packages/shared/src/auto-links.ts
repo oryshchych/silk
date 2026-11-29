@@ -8,7 +8,7 @@
  *    restricts to `/product/<slug>` and `/category/<slug>`, made local to the page's language;
  *  - the result is a pure function of the html, the keywords and the language: nothing about a visitor enters it.
  */
-import { AUTO_LINK_MAX_PER_PAGE } from './cms';
+import { AUTO_LINK_MAX_PER_PAGE, LINK_TARGET_PATTERN } from './cms';
 import { localizedPath, type SiteLocale } from './seo';
 
 export interface AutoLinkKeyword {
@@ -18,7 +18,7 @@ export interface AutoLinkKeyword {
 
 const SKIP_INSIDE = new Set(['a', 'h2', 'h3', 'h4', 'blockquote']);
 const TOKEN = /(<[^>]*>)/;
-const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
+const WORD_CHAR = /[\p{L}\p{N}\p{M}]/u;
 
 interface Match {
   at: number;
@@ -34,7 +34,9 @@ export function applyAutoLinks(
 ): string {
   if (keywords.length === 0 || max <= 0) return html;
   // Longest first, so "lace bra" wins over "bra" where they overlap.
-  const pending = [...keywords].sort((a, b) => b.keyword.length - a.keyword.length);
+  const pending = keywords
+    .filter((entry) => LINK_TARGET_PATTERN.test(entry.targetPath))
+    .sort((a, b) => b.keyword.length - a.keyword.length);
   const used = new Set<string>();
   let links = 0;
   let depth = 0;
@@ -49,11 +51,14 @@ export function applyAutoLinks(
         return part;
       }
       if (depth > 0 || links >= max) return part;
+      const lower = part.toLowerCase();
+      // Lower-casing must not change lengths (a few characters do): positions would drift, so such a text node is skipped.
+      if (lower.length !== part.length) return part;
       const accepted: Match[] = [];
       for (const entry of pending) {
         if (links + accepted.length >= max) break;
         if (used.has(entry.keyword.toLowerCase())) continue;
-        const at = findWord(part, entry.keyword);
+        const at = findWord(part, lower, entry.keyword.toLowerCase());
         if (at < 0) continue;
         const length = entry.keyword.length;
         if (accepted.some((m) => at < m.at + m.length && m.at < at + length)) continue;
@@ -73,23 +78,31 @@ export function applyAutoLinks(
     .join('');
 }
 
-/** Index of the first whole-word, case-insensitive occurrence of `keyword` in `text`, or -1. Never inside an entity (`&amp;`). */
-function findWord(text: string, keyword: string): number {
-  const haystack = text.toLowerCase();
-  const needle = keyword.toLowerCase();
-  // Lower-casing must not change lengths (a few characters do): positions would drift, so such a text node is skipped.
-  if (haystack.length !== text.length) return -1;
+/** How far an entity (`&amp;`, `&#8217;`) can reach on either side of a position: the longest named one is shorter than this. */
+const ENTITY_REACH = 12;
+/** Candidate positions looked at per keyword in one text node: a bound, so a hostile body cannot make the render quadratic. */
+const MAX_CANDIDATES = 400;
+
+/**
+ * Index of the first whole-word, case-insensitive occurrence of `needle` in `text`, or -1. `lower` is `text` lower-cased once per node
+ * (same length, checked by the caller). Never inside an entity (`&amp;`): only a bounded window around the position is inspected.
+ */
+function findWord(text: string, lower: string, needle: string): number {
   let from = 0;
-  while (from <= haystack.length - needle.length) {
-    const at = haystack.indexOf(needle, from);
+  for (let tries = 0; tries < MAX_CANDIDATES && from <= lower.length - needle.length; tries += 1) {
+    const at = lower.indexOf(needle, from);
     if (at < 0) return -1;
     const before = at === 0 ? '' : (text[at - 1] ?? '');
     const after = text[at + needle.length] ?? '';
-    const amp = text.lastIndexOf('&', at);
-    const insideEntity =
-      amp >= 0 && /^&[#a-z0-9]*$/i.test(text.slice(amp, at)) && text.indexOf(';', at) >= 0;
-    if (!LETTER_OR_DIGIT.test(before) && !LETTER_OR_DIGIT.test(after) && !insideEntity) return at;
+    if (!WORD_CHAR.test(before) && !WORD_CHAR.test(after) && !insideEntity(text, at)) return at;
     from = at + 1;
   }
   return -1;
+}
+
+function insideEntity(text: string, at: number): boolean {
+  const back = text.slice(Math.max(0, at - ENTITY_REACH), at);
+  const amp = back.lastIndexOf('&');
+  if (amp < 0 || !/^&[#a-z0-9]*$/i.test(back.slice(amp))) return false;
+  return text.slice(at, at + ENTITY_REACH).includes(';');
 }

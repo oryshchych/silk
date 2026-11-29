@@ -130,7 +130,7 @@ Pages that are not legal pages live in `pages` and are served at `/info/<slug>` 
 - **Visible** means active AND text in the language asked. A page with text in one language only is a 404 in the other (the proxy gate
   `knownCmsPages` answers before the route, keys are `locale:slug`, an address of the wrong shape never reaches the database) and has no
   hreflang pair. `noindex` pages stay out of the sitemap. The address is set once.
-- Markdown at rest, rendered and sanitised when read (`renderPageBody` is the blog's `renderPostBody`). The audit row never holds the text.
+- Markdown at rest, rendered and sanitised when read (`renderPageBody` is the blog's `renderPostBody`). The audit row records which fields changed, never their text.
 - ISR, `revalidate = 300`, tags `pages` and `pages:<slug>`; the page reads nothing about the visitor (pinned by `cms.unit.test.ts`). A save
   uses `updateTag` after the commit and refreshes the gate.
 - **Automatic links** (`link_keywords`, admin: `/admin/marketing/pages/keywords`): a keyword of one language becomes a link to
@@ -138,5 +138,7 @@ Pages that are not legal pages live in `pages` and are served at `/info/<slug>` 
   render time, in blog posts and CMS pages: at most 3 links per text, the first whole-word match, longest keyword first, never inside
   a link, a heading or a quote, text kept escaped (`auto-links.unit.test.ts`). A target must be shown when the keyword is saved AND when
   it is applied (a hidden product gets no link and the admin list says so). At most 200 keywords. A keyword change expires the
-  `link-keywords` tag, which every page and post reads, so ISR output stays identical for every visitor.
+  `link-keywords` tag, which every page and post reads, so ISR output stays identical for every visitor. A product or category that
+  is hidden, unpublished or renamed does NOT expire that tag (product visibility also changes with the clock, which no tag can
+  follow): a page keeps its link for at most the ISR lifetime (5 minutes) and the link then leads to the shared 404 at worst.
 - Not built: pictures in pages, page hierarchy, menus, drafts with preview.

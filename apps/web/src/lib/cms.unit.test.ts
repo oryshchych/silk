@@ -20,7 +20,7 @@ vi.mock('@store/core/cms', () => ({
   listActiveKeywords: () => Promise.resolve([]),
 }));
 
-const { getCachedKeywords, getCachedPage } = await import('./cms');
+const { getCachedKeywords, getCachedPage, pageDescription } = await import('./cms');
 
 beforeEach(() => {
   state.keys = [];
@@ -45,6 +45,21 @@ describe('cached CMS reads', () => {
     await getCachedKeywords('uk');
     expect(state.keys).toEqual(['cms-page|delivery-tips|en', 'link-keywords|uk']);
     expect(state.tags).toEqual([['pages:delivery-tips', 'pages'], ['link-keywords']]);
+  });
+});
+
+describe('pageDescription', () => {
+  it('the editor text wins; without it the first paragraph describes the page', () => {
+    const bodyHtml = '<h2>Title</h2><p>First paragraph of the page.</p><p>Second.</p>';
+    expect(pageDescription({ metaDescription: 'Written', bodyHtml })).toBe('Written');
+    expect(pageDescription({ metaDescription: null, bodyHtml })).toBe(
+      'First paragraph of the page.',
+    );
+  });
+
+  it('the page route uses it', () => {
+    const page = readFileSync(join(SRC, 'app', '[locale]', 'info', '[slug]', 'page.tsx'), 'utf8');
+    expect(page).toContain('description: pageDescription(page)');
   });
 });
 
