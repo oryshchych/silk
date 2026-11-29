@@ -556,14 +556,14 @@ export async function runAdminSmoke({
       const pairFirstSlug = `smoke-pair-draft-${suffix}`;
       const pairProduct = (
         await pool.query<{ id: string }>(
-          `INSERT INTO products (sku, slug, brand, category_id, name_uk, name_en, base_price, weight_grams, published_at)
-           SELECT $1, $1, 'Smoke', category_id, 'Pair uk', 'Pair en', 1000, 100, now() - interval '1 day'
+          `INSERT INTO products (sku, slug, brand, category_id, name_uk, name_en, base_price, weight_grams, is_active, published_at)
+           SELECT $1, $1, 'Smoke', category_id, 'Pair uk', 'Pair en', 1000, 100, true, now() - interval '1 day'
              FROM products WHERE id = $2::uuid RETURNING id`,
           [pairFirstSlug, partnerShown.id],
         )
       ).rows[0]?.id;
-      // The proxy keeps a set of visible product slugs and refreshes it once a minute: a product written straight into the table is a
-      // 404 until then. A real admin rename (a slug change drops that set after the commit) makes the new address known at once.
+      // A product is hidden until is_active is true (the column defaults to false). The proxy also keeps a set of visible product
+      // slugs and refreshes it once a minute: a product written straight into the table is a 404 until then. A real admin rename (a slug change drops that set after the commit) makes the new address known at once.
       const renamed = await form(
         'updateProductContentAction',
         { productId: pairProduct, slug: pairSlug },
