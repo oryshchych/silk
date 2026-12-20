@@ -28,6 +28,8 @@ One code base (`main`), two separate copies of the shop on the same server.
 
 The difference is only the environment variables in Dokploy. `APP_ENV=staging` makes the shop turn on the password, hide from Google, redirect mail and switch analytics off. So there is no `stage` branch. A change reaches customers like this: a PR is merged, staging updates itself, it is checked there, then you press Deploy on production. In phase 12 CI will build the shop once and production will run exactly the build that passed staging. [Q98]
 
+Production always runs a fixed version (a tag such as `v2026.12.20`), never "whatever is in `main` now". So a big unfinished change in `main` never blocks an urgent fix: the fix is made on top of the version in production, checked on staging, released as a new version, and also merged into `main`. Big changes that are not ready are merged switched off (feature flag). Set up in phase 12. [Q98, option A]
+
 Each environment has its OWN `AUTH_SECRET`. It encrypts the admins' TOTP keys in that database: restore the database without the same value and no admin can sign in. Keep a copy of each in the password manager (staging: useful; production: required).
 
 ## Do now
@@ -110,7 +112,7 @@ If you say nothing, the default applies.
 - Q89, Q90, Q91: cart reminder only for consenting signed-in customers; one-click unsubscribe headers come with the worker.
 - Q92 and the migration snapshots: no longer needed (staging already has 0024 to 0031; production starts empty).
 - Q94: blog without pictures for now.
-- Q98: no `stage` branch: staging and production run the same `main`; production deploys by hand (auto-deploy off), one image for both in phase 12.
+- Q98: no `stage` branch: staging and production run the same `main`; production deploys by hand (auto-deploy off), one image for both in phase 12. Option A (2026-12-20): production runs a tagged release; hotfixes branch from that tag (you chose this over separate `stage` and `main` branches).
 - Q95: the duplicate memory limit was removed; upgrading Docker on the server is safe again.
 
 ## Caveats

@@ -138,6 +138,13 @@ Google сам вирішує, який вважати основним.
 - [ ] Rollback-процедура з `RUNBOOK.md` під рукою
 - [ ] Реліз не в п'ятницю ввечері
 
+Releases and hotfixes (Q98, option A; set up in phase 12): production runs a
+tagged release (`vYYYY.MM.DD[.N]`) by image digest, never the head of `main`.
+A hotfix goes into a `release/<tag>` branch cut from the tag in production,
+carries no schema change, is checked on staging, tagged and deployed, and is
+also merged into `main`. Unfinished work in `main` stays behind a feature flag
+that is off, so `main` can be released at any time.
+
 Після деплою:
 
 - [ ] `/api/health` відповідає
