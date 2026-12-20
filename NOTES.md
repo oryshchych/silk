@@ -331,5 +331,5 @@ Left as notes:
 
 ## Deploy tooling (2026-12-20)
 
-- `docker compose config` with Docker Compose v5.5 refuses the staging and production overlays: `services.web: can't set distinct values on 'mem_limit' and 'deploy.resources.limits.memory'` (the base sets `mem_limit: 1g`, the overlays set `deploy.resources.limits.memory`). It is on `main` since `218e937` and staging still deploys, so the server's Compose accepts it today; an upgrade of Docker on the server would break every deploy. Keep one of the two limits (the overlay values) in a small infra PR.
+- RESOLVED 2026-12-20 (the base no longer sets `mem_limit`; the overlays carry the only limit): `docker compose config` with Docker Compose v5.5 refuses the staging and production overlays: `services.web: can't set distinct values on 'mem_limit' and 'deploy.resources.limits.memory'` (the base sets `mem_limit: 1g`, the overlays set `deploy.resources.limits.memory`). It is on `main` since `218e937` and staging still deploys, so the server's Compose accepts it today; an upgrade of Docker on the server would break every deploy. Keep one of the two limits (the overlay values) in a small infra PR.
 - `scripts/admin-user.ts create` refuses an existing address, while `docs/SECURITY.md` says the owner's own password is reset with it. Either add a `reset-password` command (audited, ends sessions) or correct the doc.
