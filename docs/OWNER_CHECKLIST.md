@@ -48,6 +48,7 @@ Nothing from Resend is sent until the worker runs. Once the worker PR is merged,
 - [ ] Production Dokploy environment: `GA4_MEASUREMENT_ID`, `GTM_CONTAINER_ID`, `META_PIXEL_ID`. In GTM, set up the consent checks. [Q62, Q60]
 - [ ] With the public URL: add `/feed/google.xml` in Merchant Center and `/feed/facebook.csv` in Meta Commerce Manager. Run the Rich Results Test on one product and add the sitemap in Search Console. [Q62]
 - [ ] In a real browser on production: the cookie banner shows, nothing loads before Accept, and a refusal clears the cookies. [Q62]
+- [ ] Dokploy: open the second project `Silk` and check it does not deploy `main` automatically (only `store`, the staging, should). When production is created: its own project with `docker-compose.yml` + `docker-compose.production.yml`, tracking `main` with auto-deploy OFF; you press Deploy after the change was checked on staging. [Q98]
 - [ ] Hetzner console: take a VPS snapshot before launch (phase 12 then tests the rollback). Hand back: the snapshot name.
 - [ ] Live payment, fiscal and Nova Poshta keys go into the production environment only, after the sandbox runs pass. [Q13, Q32, Q3, Q49]
 
@@ -92,6 +93,7 @@ If you say nothing, the default applies.
 - Q89, Q90, Q91: cart reminder only for consenting signed-in customers; one-click unsubscribe headers come with the worker.
 - Q92 and the migration snapshots: no longer needed (staging already has 0024 to 0031; production starts empty).
 - Q94: blog without pictures for now.
+- Q98: no `stage` branch: staging and production run the same `main`; production deploys by hand (auto-deploy off), one image for both in phase 12.
 - Q95: the duplicate memory limit was removed; upgrading Docker on the server is safe again.
 
 ## Caveats
