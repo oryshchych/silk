@@ -16,7 +16,6 @@ Never paste a secret into chat or a PR. Put it in Dokploy or your local `.env`, 
 
 Ordered by what it unblocks.
 
-- [ ] Keep Docker and Docker Compose on the server at their current version until a session fixes the overlays (see Caveats). Where: Hetzner VPS. Hand back: nothing. [Q95]
 - [ ] Generate `AUTH_SECRET` (`openssl rand -base64 48`) and save it in the password manager. Set it in Dokploy, project `store`, staging environment. Hand back: "AUTH_SECRET set". [Q40]
 - [ ] Create the first owner account: over SSH on the server, follow `docs/DEVELOPMENT.md`, "Admin accounts". Then sign in at `/admin/login`, set up TOTP and save the 10 recovery codes. Hand back: "owner created". [Q40]
 - [ ] Media bucket (Cloudflare R2): create the bucket, a public media domain and an API token for that bucket only. Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_MEDIA`, `MEDIA_PUBLIC_BASE_URL` in Dokploy (staging). Upload one photo in the admin and open its URL. Hand back: the names set. [Q45]
@@ -95,9 +94,9 @@ If you say nothing, the default applies.
 - Q92 and the migration snapshots: no longer needed (staging already has 0024 to 0031; production starts empty).
 - Q94: blog without pictures for now.
 - Q98: no `stage` branch: staging and production run the same `main`; production deploys by hand (auto-deploy off), one image for both in phase 12.
+- Q95: the duplicate memory limit was removed; upgrading Docker on the server is safe again.
 
 ## Caveats
 
-- **Do not upgrade Docker on the server yet.** Docker Compose v5.5 rejects the staging and production overlays (`mem_limit` vs `deploy.resources.limits.memory`, `NOTES.md` "Deploy tooling"). After an upgrade every deploy would fail until a small infra PR keeps one of the two limits. [Q95]
 - **`scripts/admin-user.ts create` cannot reset a password.** It refuses an address that already exists, whatever `docs/SECURITY.md` says. Keep the owner password and the 10 recovery codes in the password manager. [Q96]
 - The production compose still reads `env_file: [.env.backup]` for the WAL backup, and Dokploy creates only `.env`. Phase 12 must fix this before production starts.

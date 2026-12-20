@@ -30,9 +30,10 @@ services:
       args:
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
     restart: unless-stopped
-    # A ceiling, so a flood of requests restarts the container instead of exhausting the host
-    # (Next buffers request bodies in memory; see experimental.proxyClientMaxBodySize).
-    mem_limit: 1g
+    # The memory ceiling lives in the overlays only (`deploy.resources.limits.memory`), so a flood
+    # of requests restarts the container instead of exhausting the host (Next buffers request
+    # bodies in memory; see experimental.proxyClientMaxBodySize). Never add `mem_limit` here as
+    # well: Docker Compose v5.5 refuses a service that sets both with different values.
     depends_on:
       # Сайт стартує лише після УСПІШНИХ міграцій: нова версія коду не
       # бачить старої схеми.

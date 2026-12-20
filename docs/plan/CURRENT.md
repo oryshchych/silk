@@ -34,7 +34,7 @@ E2 and F (first PR 11:40 UTC, last merge 17:30 UTC). Longest wait: #117, about 5
   confirmation mail are queued, never sent, and `products.refresh-pairs` never runs (no "bought together" row appears). In production the
   pairs job needs its own pool and the 3 min statement timeout it sets, never the web pool (`docs/MARKETING.md`). **Q90** with Q31
 - Checked 2026-12-20: Q92 and the 0025 to 0031 snapshots are moot (staging already applied them, production starts empty). New:
-  **Q95** hold Docker upgrades on the server (Compose v5.5 rejects the overlays), **Q96** no admin password reset, **Q97** no settings screen
+  **Q96** no admin password reset, **Q97** no settings screen
 - Staging has no worker: `carts.remind-abandoned` and `products.refresh-pairs` do not run there
 
 ## Lifetimes to know
