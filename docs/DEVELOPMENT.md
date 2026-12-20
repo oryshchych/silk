@@ -526,6 +526,47 @@ and set up TOTP on the first login. Any environment:
 password is read from stdin, never an argument). `AUTH_SECRET` (32+ characters) must be set, or
 nothing signs in. Access control per mutation: `docs/SECURITY.md`.
 
+On a deployed environment (staging, production) the deployed images cannot run that script (the
+web image is a standalone build, the migrate image holds only the db package), so the compose file
+has a one-off `admin` service behind the `tools` profile (`scripts/admin.Dockerfile`). A deploy
+never builds or starts it. It gets exactly the web service's environment (role `store_app`, no
+DDL). On the server, over SSH:
+
+```bash
+# 1. Staging and production run on the same server: list every deployed web container with its
+#    compose project, then pick the one you mean.
+docker ps --filter label=com.docker.compose.service=web \
+  --format '{{.Names}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.project.working_dir"}}'
+WEB=<the web container name of the environment you mean>
+# Confirm it is that environment: prints only APP_ENV (no secret).
+docker inspect "$WEB" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep '^APP_ENV='
+DIR=$(docker inspect "$WEB" --format '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}')
+PROJECT=$(docker inspect "$WEB" --format '{{ index .Config.Labels "com.docker.compose.project" }}')
+FILES=$(docker inspect "$WEB" --format '{{ index .Config.Labels "com.docker.compose.project.config_files" }}')
+cd "$DIR"
+
+# 2. Type the password twice without echo (no recovery for a typo: `create` cannot reset).
+IFS= read -rsp 'Password: ' PASSWORD; echo
+IFS= read -rsp 'Again: ' AGAIN; echo
+[ "$PASSWORD" = "$AGAIN" ] && echo match || echo 'MISMATCH: start step 2 again'
+unset AGAIN
+
+# 3. Only after "match": run the one-off service. --build refreshes the image to the deployed code,
+#    --no-deps never touches the running Postgres (and fails if the project name is wrong).
+printf %s "$PASSWORD" | docker compose -p "$PROJECT" $(printf -- '-f %s ' ${FILES//,/ }) \
+  run --build --no-deps --rm -T admin create --email=you@example.com --role=owner
+unset PASSWORD
+```
+
+These are bash commands (the server's default shell): `${FILES//,/ }` does not split in zsh. The
+first run builds the image (a few minutes, on the server: run it outside busy hours on
+production); later runs reuse the cache. `unlock --email=...` works the same way (no password,
+same `--build --no-deps`). `create` refuses an address that already exists: it does not reset a
+password. The compose `.env` must be the one Dokploy uses for the deployment (it sits in that
+folder); if the `docker compose` call reports unset variables, add `--env-file <that .env>`. A
+missing `APP_ENV` stops the call before any container starts. Then sign in at `/admin/login`, set
+up TOTP and keep the ten recovery codes.
+
 ### Photo upload (phase 4)
 
 `packages/media`: `processImage` (sharp: sniff, caps, orientation, WebP and AVIF at 320, 800 and 1600),
