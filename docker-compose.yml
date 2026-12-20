@@ -43,7 +43,8 @@ services:
     # міграційної ролі чи креденшели бекапів — інакше один скомпрометований
     # процес знищує і схему, і резервні копії. Порожнє значення = не задано
     # (packages/shared/src/env.schema.ts).
-    environment:
+    # The anchor lets the one-off `admin` service below get exactly this list and nothing more.
+    environment: &web-env
       NODE_ENV: production
       APP_ENV: ${APP_ENV:?APP_ENV обов'язковий}
       # store_app: DML на потрібних таблицях, БЕЗ DDL і без DROP.
@@ -98,6 +99,21 @@ services:
     labels:
       # Dokploy/Traefik підхопить домен звідси
       - 'traefik.enable=true'
+
+  # One-off admin accounts (create the first owner, unlock, reset an owner's password) on a deployed
+  # environment. Behind the `tools` profile, so a deploy (`up`) neither builds nor starts it; it
+  # runs only when called. It gets the web service's environment (store_app role, no DDL) and the
+  # password comes from stdin. Usage: docs/DEVELOPMENT.md, "Admin accounts".
+  admin:
+    profiles: ['tools']
+    build:
+      context: .
+      dockerfile: scripts/admin.Dockerfile
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: *web-env
 
   # Одноразовий: застосовує міграції роллю store_migrate і завершується.
   # Перезапускається на кожному `up` (деплої); вже застосовані міграції

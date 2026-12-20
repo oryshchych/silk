@@ -526,6 +526,34 @@ and set up TOTP on the first login. Any environment:
 password is read from stdin, never an argument). `AUTH_SECRET` (32+ characters) must be set, or
 nothing signs in. Access control per mutation: `docs/SECURITY.md`.
 
+On a deployed environment (staging, production) the deployed images cannot run that script (the
+web image is a standalone build, the migrate image holds only the db package), so the compose file
+has a one-off `admin` service behind the `tools` profile (`scripts/admin.Dockerfile`). A deploy
+never builds or starts it. It gets exactly the web service's environment (role `store_app`, no
+DDL). On the server, over SSH:
+
+```bash
+# 1. Find the compose project of the deployed web container, its folder and its compose files.
+docker ps --format '{{.Names}}' | grep web
+WEB=<the web container name from the line above>
+DIR=$(docker inspect "$WEB" --format '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}')
+PROJECT=$(docker inspect "$WEB" --format '{{ index .Config.Labels "com.docker.compose.project" }}')
+FILES=$(docker inspect "$WEB" --format '{{ index .Config.Labels "com.docker.compose.project.config_files" }}')
+cd "$DIR"
+
+# 2. Type the password without echo, pipe it in, forget it.
+read -rs PASSWORD
+printf %s "$PASSWORD" | docker compose -p "$PROJECT" $(printf -- '-f %s ' ${FILES//,/ }) \
+  run --rm -T admin create --email=you@example.com --role=owner
+unset PASSWORD
+```
+
+The first run builds the image (a few minutes). `unlock --email=...` works the same way (no
+password). `create` refuses an address that already exists: it does not reset a password. The
+compose `.env` must be the one Dokploy uses for the deployment (it sits in that folder); if the
+`docker compose` call reports unset variables, add `--env-file <that .env>`. Then sign in at
+`/admin/login`, set up TOTP and keep the ten recovery codes.
+
 ### Photo upload (phase 4)
 
 `packages/media`: `processImage` (sharp: sniff, caps, orientation, WebP and AVIF at 320, 800 and 1600),
