@@ -5,8 +5,9 @@
 # (shared, db, core and its workspace dependency payments) and nothing else. It is NOT started on
 # deploy: the compose service `admin` is behind the `tools` profile and runs only when called:
 #
-#   read -rs PASSWORD
-#   printf %s "$PASSWORD" | docker compose ... run --rm -T admin create --email=... --role=owner
+#   printf %s "$PASSWORD" | docker compose ... run --build --no-deps --rm -T admin create --email=... --role=owner
+#
+# `--no-deps` is required: the service must join the running database, never recreate or start one.
 #
 # The password is read from standard input, never from an argument (see docs/DEVELOPMENT.md).
 ARG NODE_VERSION=24

@@ -100,19 +100,19 @@ services:
       # Dokploy/Traefik підхопить домен звідси
       - 'traefik.enable=true'
 
-  # One-off admin accounts (create the first owner, unlock, reset an owner's password) on a deployed
-  # environment. Behind the `tools` profile, so a deploy (`up`) neither builds nor starts it; it
-  # runs only when called. It gets the web service's environment (store_app role, no DDL) and the
-  # password comes from stdin. Usage: docs/DEVELOPMENT.md, "Admin accounts".
+  # One-off admin accounts (create the first owner, unlock) on a deployed environment. Behind the
+  # `tools` profile, so a deploy (`up`) neither builds nor starts it; it runs only when called. It
+  # gets the web service's environment (store_app role, no DDL) and the password comes from stdin.
+  # NO depends_on, and always `run --no-deps`: it must join the database that is already running,
+  # never recreate it (a config drift would restart the live Postgres) and never start a second,
+  # empty one under a mistyped project name (it then fails: `postgres` does not resolve).
+  # Usage: docs/DEVELOPMENT.md, "Admin accounts".
   admin:
     profiles: ['tools']
     build:
       context: .
       dockerfile: scripts/admin.Dockerfile
     restart: 'no'
-    depends_on:
-      postgres:
-        condition: service_healthy
     environment: *web-env
 
   # Одноразовий: застосовує міграції роллю store_migrate і завершується.
