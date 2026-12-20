@@ -29,15 +29,12 @@ E2 and F (first PR 11:40 UTC, last merge 17:30 UTC). Longest wait: #117, about 5
 - [x] Bought together: `packages/core/test/pairs.int` (14 tests, literal numbers, 12 mutations caught: threshold 5 vs 4, DISTINCT, 365-day
   window, cap 30, ties, timeout, lock; rollback; reader never sees an empty table; two runs on separate connections) and the smoke-web check
 
-## Owner side (all in `docs/plan/OWNER_QUEUE.md`)
-- **Q92** BEFORE migration 0024 is deployed anywhere: `SELECT lower(email), count(*) FROM newsletter_subscribers GROUP BY 1 HAVING count(*) > 1`
-  and resolve pairs by hand (the dedupe keeps the oldest row whole)
+## Owner side (start with `docs/OWNER_CHECKLIST.md`; full record `docs/plan/OWNER_QUEUE.md`)
 - **Q31** worker and Resend (`RESEND_API_KEY`, `EMAIL_FROM`, the worker service): until deployed the cart reminder and the newsletter
   confirmation mail are queued, never sent, and `products.refresh-pairs` never runs (no "bought together" row appears). In production the
-  pairs job needs its own pool and the 3 min statement timeout it sets, never the web pool (`docs/MARKETING.md`).
-  **Q90** `List-Unsubscribe` headers, built with Q31. **Q89** guests are not reminded. **Q91** the newsletter consent does not cover cart
-  reminders. **Q93** banner drafts, files and the 0025/0026 snapshots. **Q94** no blog pictures
-- Snapshot `banners`, `blog_posts`, `pages`, `link_keywords` and `product_pairs` before applying 0025 to 0031 (forward-only)
+  pairs job needs its own pool and the 3 min statement timeout it sets, never the web pool (`docs/MARKETING.md`). **Q90** with Q31
+- Checked 2026-12-20: Q92 and the 0025 to 0031 snapshots are moot (staging already applied them, production starts empty). New:
+  **Q95** hold Docker upgrades on the server (Compose v5.5 rejects the overlays), **Q96** no admin password reset, **Q97** no settings screen
 - Staging has no worker: `carts.remind-abandoned` and `products.refresh-pairs` do not run there
 
 ## Lifetimes to know
