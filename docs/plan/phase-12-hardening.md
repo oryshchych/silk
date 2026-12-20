@@ -13,6 +13,7 @@
   неприйнятний.
 - **Відновлення на чистий інстанс, зокрема point-in-time** на момент 30 хвилин
   тому. Бекап, який не розвертали, не існує.
+- **One image for staging and production (Q98, ADR-10):** CI builds the image once, pushes it to GHCR, both Dokploy projects run it by digest; `NEXT_PUBLIC_SITE_URL` stops being a build argument (or the plan says why two images are acceptable). Until then production deploys by hand with auto-deploy off.
 - `RUNBOOK.md`: впала платіжка, впав NP API, кінчилось місце, потік 5xx, треба відкатитись.
 - Cron: кеш НП, покинуті кошики, авто-скасування, звільнення резервацій, звірка `reserved_quantity`, матвʼюшки, фіди, бекап, очистка `product_views`.
 
