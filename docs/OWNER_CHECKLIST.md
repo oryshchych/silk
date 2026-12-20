@@ -12,16 +12,34 @@ Never paste a secret into chat or a PR. Put it in Dokploy or your local `.env`, 
 4. There is no Resend, media bucket, Sentry, Telegram bot, or payment, fiscal or Nova Poshta sandbox yet. Those parts are tested only against local fakes.
 5. Production does not exist yet. The shop name on the site is still the placeholder `LACE & SILK`, not Damazla.
 
+## Staging and production
+
+One code base (`main`), two separate copies of the shop on the same server.
+
+| | Staging (test shop) | Production (real shop) |
+|---|---|---|
+| Address | https://staging.damazla.com, behind a password, hidden from Google | https://damazla.com (not created yet) |
+| Dokploy project | `store` | a separate project, to be created |
+| Updates | by itself after every merge into `main` | only when you press Deploy, after checking on staging |
+| Database | its own, test data | its own, real orders, daily backups |
+| Payments, Nova Poshta | test keys: no money, no real waybills | live keys |
+| E-mail | every mail goes to your test inbox (`EMAIL_TO_OVERRIDE`) | real customers |
+| `APP_ENV` | `staging` | `production` |
+
+The difference is only the environment variables in Dokploy. `APP_ENV=staging` makes the shop turn on the password, hide from Google, redirect mail and switch analytics off. So there is no `stage` branch. A change reaches customers like this: a PR is merged, staging updates itself, it is checked there, then you press Deploy on production. In phase 12 CI will build the shop once and production will run exactly the build that passed staging. [Q98]
+
+Each environment has its OWN `AUTH_SECRET`. It encrypts the admins' TOTP keys in that database: restore the database without the same value and no admin can sign in. Keep a copy of each in the password manager (staging: useful; production: required).
+
 ## Do now
 
 Ordered by what it unblocks.
 
-- [ ] Generate `AUTH_SECRET` (`openssl rand -base64 48`) and save it in the password manager. Set it in Dokploy, project `store`, staging environment. Hand back: "AUTH_SECRET set". [Q40]
-- [ ] Create the first owner account: over SSH on the server, follow `docs/DEVELOPMENT.md`, "Admin accounts". Then sign in at `/admin/login`, set up TOTP and save the 10 recovery codes. Hand back: "owner created". [Q40]
-- [ ] Media bucket (Cloudflare R2): create the bucket, a public media domain and an API token for that bucket only. Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_MEDIA`, `MEDIA_PUBLIC_BASE_URL` in Dokploy (staging). Upload one photo in the admin and open its URL. Hand back: the names set. [Q45]
+- [ ] Generate `AUTH_SECRET` (`openssl rand -base64 48`) and save it in the password manager. Set it in Dokploy, project `store`, staging environment. Tell me: "AUTH_SECRET set". [Q40]
+- [ ] Create the first owner account: over SSH on the server, follow `docs/DEVELOPMENT.md`, "Admin accounts". Then sign in at `/admin/login`, set up TOTP and save the 10 recovery codes. Tell me: "owner created". [Q40]
+- [ ] Media bucket (Cloudflare R2): create the bucket, a public media domain and an API token for that bucket only. Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_MEDIA`, `MEDIA_PUBLIC_BASE_URL` in Dokploy (staging). Upload one photo in the admin and open its URL. Tell me: the names set. [Q45]
 - [ ] On that media domain add a Cloudflare transform rule `X-Content-Type-Options: nosniff` and turn public listing off. You must do this before the first legal PDF is published. [Q76]
-- [ ] Start the content: forty products in uk and en, photos with alt text, a text for every category (`docs/CONTENT_GUIDE.md`). Where: the staging admin. Hand back: nothing until it is ready. [Q81]
-- [ ] Send the size charts of the brands you resell, when the suppliers give them. Hand back: the files. [Q19]
+- [ ] Start the content: forty products in uk and en, photos with alt text, a text for every category (`docs/CONTENT_GUIDE.md`). Where: the staging admin. Tell me: nothing until it is ready. [Q81]
+- [ ] Send the size charts of the brands you resell, when the suppliers give them. Tell me: the files. [Q19]
 
 ### Accounts to open (can run in parallel)
 
@@ -48,8 +66,7 @@ Nothing from Resend is sent until the worker runs. Once the worker PR is merged,
 - [ ] Production Dokploy environment: `GA4_MEASUREMENT_ID`, `GTM_CONTAINER_ID`, `META_PIXEL_ID`. In GTM, set up the consent checks. [Q62, Q60]
 - [ ] With the public URL: add `/feed/google.xml` in Merchant Center and `/feed/facebook.csv` in Meta Commerce Manager. Run the Rich Results Test on one product and add the sitemap in Search Console. [Q62]
 - [ ] In a real browser on production: the cookie banner shows, nothing loads before Accept, and a refusal clears the cookies. [Q62]
-- [ ] Dokploy: open the second project `Silk` and check it does not deploy `main` automatically (only `store`, the staging, should). When production is created: its own project with `docker-compose.yml` + `docker-compose.production.yml`, tracking `main` with auto-deploy OFF; you press Deploy after the change was checked on staging. [Q98]
-- [ ] Hetzner console: take a VPS snapshot before launch (phase 12 then tests the rollback). Hand back: the snapshot name.
+- [ ] Hetzner console: take a VPS snapshot before launch (phase 12 then tests the rollback). Tell me: the snapshot name.
 - [ ] Live payment, fiscal and Nova Poshta keys go into the production environment only, after the sandbox runs pass. [Q13, Q32, Q3, Q49]
 
 ## Needs a lawyer (or the accountant)
